@@ -1,24 +1,29 @@
+
 name: Build RedPacket APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
+      # 1. 下载项目源码
       - name: Checkout
         uses: actions/checkout@v4
 
+      # 2. 安装 Java 17
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. 安装 Android SDK
       - name: Setup Android SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
@@ -27,23 +32,44 @@ jobs:
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      # 4. 配置 Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      # 5. 解压项目
       - name: Extract project
         run: |
           mkdir project
           unzip -q WeChatRedPacketHelper_FilesReady.zip -d project
+          ls -la project
 
+      # 6. 修复 Java 和 Kotlin 编译版本
+      - name: Fix JVM target
+        run: |
+          cat > jvm-fix.gradle <<'EOF'
+          gradle.projectsEvaluated {
+            allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                sourceCompatibility = "17"
+                targetCompatibility = "17"
+              }
+            }
+          }
+          EOF
+
+      # 7. 编译 APK
       - name: Build APK
         run: |
           cd project
-          gradle assembleDebug
+          gradle -I ../jvm-fix.gradle assembleDebug
 
+      # 8. 上传 APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: RedPacket-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
