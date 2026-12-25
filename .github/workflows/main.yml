@@ -1,4 +1,3 @@
-
 name: Build RedPacket APK
 
 on:
@@ -20,8 +19,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -31,9 +35,7 @@ jobs:
       - name: Extract project
         run: |
           mkdir project
-          ZIP=$(find . -maxdepth 1 -name 'WeChatRedPacketHelper_*.zip' | head -n 1)
-          test -n "$ZIP"
-          unzip -q "$ZIP" -d project
+          unzip -q WeChatRedPacketHelper_FilesReady.zip -d project
 
       - name: Build APK
         run: |
